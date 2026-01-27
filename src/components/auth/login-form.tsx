@@ -23,10 +23,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import Link from "next/link";
-import { BookOpen } from "lucide-react";
-import { useAuth, initiateEmailSignIn, initiateEmailSignUp } from "@/firebase";
-import { useState } from "react";
+import { BookOpen, Loader2 } from "lucide-react";
+import { useAuth, initiateEmailSignIn, initiateEmailSignUp, useUser, errorEmitter } from "@/firebase";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { FirebaseError } from "firebase/app";
+import { cn } from "@/lib/utils";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -48,6 +50,8 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
   const auth = useAuth();
   const { toast } = useToast();
   const [isSignUp, setIsSignUp] = useState(false);
+  const { user, isUserLoading } = useUser();
+  const [isAuthLoading, setIsAuthLoading] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -56,22 +60,56 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
       password: "",
     },
   });
+  
+  // Redirect if user is already logged in or after successful login/signup
+  useEffect(() => {
+    if (!isUserLoading && user) {
+      const targetPath = userType === "admin" ? "/admin/dashboard" : "/student/dashboard";
+      router.push(targetPath);
+    }
+  }, [user, isUserLoading, router, userType]);
+  
+  // Handle auth errors from the global event emitter
+  useEffect(() => {
+    const handleError = (error: FirebaseError) => {
+      setIsAuthLoading(false);
+      let description = "An unexpected error occurred. Please try again.";
+      
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+          description = "Invalid email or password. Please check your credentials and try again.";
+      } else if (error.code === 'auth/email-already-in-use') {
+          description = "An account with this email address already exists.";
+      } else if (error.message) {
+        description = error.message;
+      }
+      
+      toast({
+        variant: "destructive",
+        title: isSignUp ? "Sign Up Failed" : "Sign In Failed",
+        description: description,
+      });
+    };
+
+    errorEmitter.on('auth-error', handleError);
+
+    return () => {
+      errorEmitter.off('auth-error', handleError);
+    };
+  }, [toast, isSignUp]);
+
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     if (!auth) return;
+    setIsAuthLoading(true);
 
     if (isSignUp) {
       initiateEmailSignUp(auth, values.email, values.password);
-      toast({
-        title: "Account Created",
-        description: "You have been signed up successfully.",
-      });
     } else {
       initiateEmailSignIn(auth, values.email, values.password);
     }
-    const targetPath = userType === "admin" ? "/admin/dashboard" : "/student/dashboard";
-    router.push(targetPath);
   }
+
+  const isLoading = isUserLoading || isAuthLoading;
 
   return (
     <Card className="w-full max-w-sm">
@@ -92,7 +130,7 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="name@example.com" {...field} />
+                    <Input placeholder="name@example.com" {...field} disabled={isLoading} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -107,13 +145,13 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
                     <FormLabel>Password</FormLabel>
                     <Link
                       href="#"
-                      className="text-sm font-medium text-primary hover:underline"
+                      className={cn("text-sm font-medium text-primary hover:underline", isLoading && "pointer-events-none opacity-50")}
                     >
                       Forgot password?
                     </Link>
                   </div>
                   <FormControl>
-                    <Input type="password" placeholder="••••••••" {...field} />
+                    <Input type="password" placeholder="••••••••" {...field} disabled={isLoading}/>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -121,12 +159,12 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
             />
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full">
-              {isSignUp ? 'Sign Up' : 'Sign In'}
+            <Button type="submit" className="w-full" disabled={isLoading}>
+              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (isSignUp ? 'Sign Up' : 'Sign In')}
             </Button>
             <p className="text-sm text-muted-foreground text-center">
               {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-              <Button variant="link" type="button" onClick={() => setIsSignUp(!isSignUp)} className="text-primary font-medium hover:underline p-0 h-auto">
+              <Button variant="link" type="button" onClick={() => setIsSignUp(!isSignUp)} className="text-primary font-medium hover:underline p-0 h-auto" disabled={isLoading}>
                 {isSignUp ? "Sign In" : "Sign up"}
               </Button>
             </p>
