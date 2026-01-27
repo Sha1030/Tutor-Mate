@@ -20,9 +20,21 @@ export default function StudentProgressPage() {
   const getStudentProgress = (studentId: string) => {
     return Math.floor(Math.random() * 101);
   };
-  const getStudentStatus = (studentId: string) => {
-    const statuses = ["Active", "Inactive", "Completed"];
-    return statuses[Math.floor(Math.random() * statuses.length)];
+  const getStudentStatus = (lastActive: string | undefined) => {
+    if (!lastActive) return "Inactive";
+
+    try {
+      const lastActiveDate = new Date(lastActive);
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      if (lastActiveDate > thirtyDaysAgo) {
+        return "Active";
+      }
+    } catch(e) {
+      // Invalid date format
+    }
+    
+    return "Inactive";
   };
 
   return (
@@ -57,22 +69,22 @@ export default function StudentProgressPage() {
                 {students?.map((student) => {
                   const avatar = PlaceHolderImages.find(p => p.id.includes('student-avatar'));
                   const progress = getStudentProgress(student.id);
-                  const status = getStudentStatus(student.id);
+                  const status = getStudentStatus(student.lastActive);
                   return (
                     <TableRow key={student.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <Avatar>
                             <AvatarImage src={avatar?.imageUrl} alt={student['name']} data-ai-hint={avatar?.imageHint} />
-                            <AvatarFallback>{student['email']?.charAt(0).toUpperCase()}</AvatarFallback>
+                            <AvatarFallback>{student.email?.charAt(0).toUpperCase()}</AvatarFallback>
                           </Avatar>
                           <div className="font-medium">
-                            <p>{student['name'] || 'N/A'}</p>
-                            <p className="text-sm text-muted-foreground md:hidden">{student['email']}</p>
+                            <p>{student.name || 'N/A'}</p>
+                            <p className="text-sm text-muted-foreground md:hidden">{student.email}</p>
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="hidden md:table-cell">{student['course'] || 'Not Enrolled'}</TableCell>
+                      <TableCell className="hidden md:table-cell">{student.course || 'Not Enrolled'}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Progress value={progress} className="w-24"/>
@@ -80,9 +92,9 @@ export default function StudentProgressPage() {
                         </div>
                       </TableCell>
                       <TableCell className="hidden sm:table-cell">
-                          <Badge variant={status === 'Active' ? 'default' : status === 'Completed' ? 'secondary': 'outline'} className={status === 'Active' ? 'bg-green-500/80 hover:bg-green-500/90 text-white' : ''}>{status}</Badge>
+                          <Badge variant={status === 'Active' ? 'default' : 'outline'} className={status === 'Active' ? 'bg-green-500/80 hover:bg-green-500/90 text-white' : ''}>{status}</Badge>
                       </TableCell>
-                      <TableCell className="hidden lg:table-cell">{student['lastActive'] || 'N/A'}</TableCell>
+                      <TableCell className="hidden lg:table-cell">{student.lastActive ? new Date(student.lastActive).toLocaleDateString() : 'N/A'}</TableCell>
                     </TableRow>
                   )
                 })}
@@ -94,4 +106,4 @@ export default function StudentProgressPage() {
     </div>
   );
 }
-
+    

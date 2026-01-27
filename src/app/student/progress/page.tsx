@@ -1,7 +1,115 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarChart3 } from "lucide-react";
+'use client';
+
+import {
+  useUser,
+  useFirestore,
+  useCollection,
+  useMemoFirebase,
+} from '@/firebase';
+import { collection } from 'firebase/firestore';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { BookCheck, Clock, Award } from 'lucide-react';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from '@/components/ui/chart';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  ResponsiveContainer,
+} from 'recharts';
+import { useMemo } from 'react';
+import { format, parseISO } from 'date-fns';
+import { Loader2 } from 'lucide-react';
+
+const chartConfig = {
+  sessions: {
+    label: 'Tutoring Sessions',
+    color: 'hsl(var(--primary))',
+  },
+};
 
 export default function StudentProgressPage() {
+  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+
+  const tutoringSessionsCollection = useMemoFirebase(
+    () =>
+      user ? collection(firestore, 'users', user.uid, 'tutoringSessions') : null,
+    [user, firestore]
+  );
+
+  const { data: sessions, isLoading: isSessionsLoading } = useCollection(
+    tutoringSessionsCollection
+  );
+
+  const totalSessions = sessions?.length || 0;
+  const totalTime = useMemo(() => {
+    if (!sessions) return 0;
+    return sessions.reduce((acc, session) => {
+      if (session.startTime && session.endTime) {
+        try {
+          const start = parseISO(session.startTime);
+          const end = parseISO(session.endTime);
+          const duration = (end.getTime() - start.getTime()) / (1000 * 60); // duration in minutes
+          return acc + duration;
+        } catch (e) {
+          return acc;
+        }
+      }
+      return acc;
+    }, 0);
+  }, [sessions]);
+
+  const chartData = useMemo(() => {
+    if (!sessions) return [];
+    const monthlyData: { [key: string]: number } = {};
+
+    sessions.forEach((session) => {
+      if (session.startTime) {
+        try {
+          const month = format(parseISO(session.startTime), 'MMM yyyy');
+          if (monthlyData[month]) {
+            monthlyData[month]++;
+          } else {
+            monthlyData[month] = 1;
+          }
+        } catch (e) {
+          // Ignore invalid date formats
+        }
+      }
+    });
+
+    const sortedMonths = Object.keys(monthlyData).sort((a, b) => {
+      // Custom sort for 'MMM yyyy' format
+      const [aMonth, aYear] = a.split(' ');
+      const [bMonth, bYear] = b.split(' ');
+      const dateA = new Date(`${aMonth} 1, ${aYear}`);
+      const dateB = new Date(`${bMonth} 1, ${bYear}`);
+      return dateA.getTime() - dateB.getTime();
+    });
+
+    return sortedMonths.map((month) => ({
+      month: month.replace(' ', '\n'), // Show year on new line for better readability
+      sessions: monthlyData[month],
+    }));
+  }, [sessions]);
+
+  // Placeholder for overall score calculation, which would require more complex queries.
+  const overallScore = 85;
+
+  const isLoading = isUserLoading || isSessionsLoading;
+
   return (
     <div className="container mx-auto p-4 md:p-8">
       <header className="mb-8">
@@ -12,15 +120,112 @@ export default function StudentProgressPage() {
           Track your learning journey and see how far you've come.
         </p>
       </header>
-      <Card className="flex items-center justify-center min-h-[400px]">
-        <CardContent className="text-center p-6">
-            <BarChart3 className="mx-auto h-16 w-16 text-muted-foreground/50 mb-4"/>
-            <h2 className="text-xl font-semibold">Coming Soon</h2>
-            <p className="text-muted-foreground mt-2">
-                Your progress tracking dashboard will appear here.
-            </p>
-        </CardContent>
-      </Card>
+
+      {isLoading ? (
+        <div className="flex h-64 w-full items-center justify-center rounded-lg border bg-card">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Total Sessions
+                </CardTitle>
+                <BookCheck className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{totalSessions}</div>
+                <p className="text-xs text-muted-foreground">
+                  Completed tutoring sessions
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Total Study Time
+                </CardTitle>
+                <Clock className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">
+                  {Math.round(totalTime)} mins
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Total time spent in sessions
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Overall Score
+                </CardTitle>
+                <Award className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{overallScore}%</div>
+                <p className="text-xs text-muted-foreground">
+                  Average score in quizzes (placeholder)
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Session Activity</CardTitle>
+              <CardDescription>
+                Your tutoring sessions over the past months.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {chartData.length > 0 ? (
+                <ChartContainer
+                  config={chartConfig}
+                  className="min-h-[200px] w-full"
+                >
+                  <ResponsiveContainer width="100%" height={350}>
+                    <BarChart data={chartData} margin={{ top: 20, right: 20, left: -10, bottom: 5 }}>
+                      <CartesianGrid vertical={false} />
+                      <XAxis
+                        dataKey="month"
+                        tickLine={false}
+                        tickMargin={10}
+                        axisLine={false}
+                        interval={0}
+                        style={{ whiteSpace: 'pre-line', fontSize: '12px' }}
+                      />
+                      <YAxis allowDecimals={false} />
+                      <ChartTooltip
+                        cursor={false}
+                        content={<ChartTooltipContent />}
+                      />
+                      <Bar
+                        dataKey="sessions"
+                        name="Sessions"
+                        fill="var(--color-sessions)"
+                        radius={4}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
+              ) : (
+                <div className="flex h-[350px] w-full items-center justify-center text-center">
+                  <p className="text-muted-foreground">
+                    No session data available yet. <br />
+                    Start a tutoring session to see your progress!
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 }
+
+    
