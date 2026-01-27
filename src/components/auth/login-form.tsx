@@ -24,6 +24,9 @@ import {
 } from "@/components/ui/card";
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
+import { useAuth, initiateEmailSignIn, initiateEmailSignUp } from "@/firebase";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -42,6 +45,10 @@ type LoginFormProps = {
 
 export function LoginForm({ userType, title, description }: LoginFormProps) {
   const router = useRouter();
+  const auth = useAuth();
+  const { toast } = useToast();
+  const [isSignUp, setIsSignUp] = useState(false);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -51,8 +58,17 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
   });
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    // Mock login logic
-    console.log(values);
+    if (!auth) return;
+
+    if (isSignUp) {
+      initiateEmailSignUp(auth, values.email, values.password);
+      toast({
+        title: "Account Created",
+        description: "You have been signed up successfully.",
+      });
+    } else {
+      initiateEmailSignIn(auth, values.email, values.password);
+    }
     const targetPath = userType === "admin" ? "/admin/dashboard" : "/student/dashboard";
     router.push(targetPath);
   }
@@ -106,13 +122,13 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button type="submit" className="w-full">
-              Sign In
+              {isSignUp ? 'Sign Up' : 'Sign In'}
             </Button>
             <p className="text-sm text-muted-foreground text-center">
-              Don't have an account?{" "}
-              <Link href="#" className="text-primary font-medium hover:underline">
-                Sign up
-              </Link>
+              {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
+              <Button variant="link" type="button" onClick={() => setIsSignUp(!isSignUp)} className="text-primary font-medium hover:underline p-0 h-auto">
+                {isSignUp ? "Sign In" : "Sign up"}
+              </Button>
             </p>
           </CardFooter>
         </form>

@@ -1,18 +1,30 @@
+'use client'
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-
-const mockStudents = [
-  { id: "S001", name: "Alex Johnson", email: "alex.j@example.com", course: "Algebra II", progress: 75, status: "Active", lastActive: "2 hours ago", avatarId: "student-avatar-1" },
-  { id: "S002", name: "Jordan Lee", email: "jordan.l@example.com", course: "Biology", progress: 45, status: "Active", lastActive: "1 day ago", avatarId: "student-avatar-2" },
-  { id: "S003", name: "Casey Smith", email: "casey.s@example.com", course: "Physics", progress: 92, status: "Completed", lastActive: "3 days ago", avatarId: "student-avatar-3" },
-  { id: "S004", name: "Taylor Brown", email: "taylor.b@example.com", course: "Algebra II", progress: 20, status: "Inactive", lastActive: "2 weeks ago", avatarId: "student-avatar-4" },
-];
+import { collection } from "firebase/firestore";
 
 export default function StudentProgressPage() {
+  const firestore = useFirestore();
+  const studentsCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, "users") : null),
+    [firestore]
+  );
+  const { data: students, isLoading } = useCollection(studentsCollection);
+
+  // This is a placeholder for actual progress calculation
+  const getStudentProgress = (studentId: string) => {
+    return Math.floor(Math.random() * 101);
+  };
+  const getStudentStatus = (studentId: string) => {
+    const statuses = ["Active", "Inactive", "Completed"];
+    return statuses[Math.floor(Math.random() * statuses.length)];
+  };
+
   return (
     <div className="container mx-auto p-4 md:p-8">
       <header className="mb-8">
@@ -30,51 +42,56 @@ export default function StudentProgressPage() {
           <CardDescription>A list of all students in the platform.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Student</TableHead>
-                <TableHead className="hidden md:table-cell">Enrolled Course</TableHead>
-                <TableHead>Progress</TableHead>
-                <TableHead className="hidden sm:table-cell">Status</TableHead>
-                <TableHead className="hidden lg:table-cell">Last Active</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {mockStudents.map((student) => {
-                const avatar = PlaceHolderImages.find(p => p.id === student.avatarId);
-                return (
-                  <TableRow key={student.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar>
-                          <AvatarImage src={avatar?.imageUrl} alt={student.name} data-ai-hint={avatar?.imageHint} />
-                          <AvatarFallback>{student.name.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div className="font-medium">
-                          <p>{student.name}</p>
-                          <p className="text-sm text-muted-foreground md:hidden">{student.email}</p>
+          {isLoading ? <p>Loading students...</p> : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Student</TableHead>
+                  <TableHead className="hidden md:table-cell">Enrolled Course</TableHead>
+                  <TableHead>Progress</TableHead>
+                  <TableHead className="hidden sm:table-cell">Status</TableHead>
+                  <TableHead className="hidden lg:table-cell">Last Active</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {students?.map((student) => {
+                  const avatar = PlaceHolderImages.find(p => p.id.includes('student-avatar'));
+                  const progress = getStudentProgress(student.id);
+                  const status = getStudentStatus(student.id);
+                  return (
+                    <TableRow key={student.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar>
+                            <AvatarImage src={avatar?.imageUrl} alt={student['name']} data-ai-hint={avatar?.imageHint} />
+                            <AvatarFallback>{student['email']?.charAt(0).toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                          <div className="font-medium">
+                            <p>{student['name'] || 'N/A'}</p>
+                            <p className="text-sm text-muted-foreground md:hidden">{student['email']}</p>
+                          </div>
                         </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">{student.course}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Progress value={student.progress} className="w-24"/>
-                        <span className="text-sm text-muted-foreground">{student.progress}%</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                        <Badge variant={student.status === 'Active' ? 'default' : student.status === 'Completed' ? 'secondary': 'outline'} className={student.status === 'Active' ? 'bg-green-500/80 hover:bg-green-500/90 text-white' : ''}>{student.status}</Badge>
-                    </TableCell>
-                    <TableCell className="hidden lg:table-cell">{student.lastActive}</TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">{student['course'] || 'Not Enrolled'}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Progress value={progress} className="w-24"/>
+                          <span className="text-sm text-muted-foreground">{progress}%</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">
+                          <Badge variant={status === 'Active' ? 'default' : status === 'Completed' ? 'secondary': 'outline'} className={status === 'Active' ? 'bg-green-500/80 hover:bg-green-500/90 text-white' : ''}>{status}</Badge>
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell">{student['lastActive'] || 'N/A'}</TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>
   );
 }
+
