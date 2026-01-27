@@ -1,26 +1,180 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { BookCopy } from "lucide-react";
+'use client';
+
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import {
+  generateCourse,
+  GenerateCourseOutput,
+} from '@/ai/flows/generate-course-flow';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Loader2, Sparkles, Wand2 } from 'lucide-react';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
+
+const formSchema = z.object({
+  title: z.string().min(5, {
+    message: 'Please provide a course title of at least 5 characters.',
+  }),
+});
 
 export default function StudentCoursesPage() {
+  const [course, setCourse] = useState<GenerateCourseOutput | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      title: '',
+    },
+  });
+
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsLoading(true);
+    setCourse(null);
+    try {
+      const result = await generateCourse(values);
+      setCourse(result);
+    } catch (error) {
+      console.error('Failed to generate course:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Generation Failed',
+        description:
+          'There was an error generating your course. Please try again.',
+      });
+    }
+    setIsLoading(false);
+  }
+
   return (
     <div className="container mx-auto p-4 md:p-8">
       <header className="mb-8">
         <h1 className="text-3xl font-bold font-headline tracking-tight">
-          Courses
+          Course Generator
         </h1>
         <p className="text-muted-foreground">
-          Explore and manage your enrolled courses.
+          Let our AI build a custom course for you on any topic.
         </p>
       </header>
-      <Card className="flex items-center justify-center min-h-[400px]">
-        <CardContent className="text-center p-6">
-            <BookCopy className="mx-auto h-16 w-16 text-muted-foreground/50 mb-4"/>
-            <h2 className="text-xl font-semibold">Coming Soon</h2>
-            <p className="text-muted-foreground mt-2">
-                Course content and management will be available here.
-            </p>
-        </CardContent>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Generate a New Course</CardTitle>
+          <CardDescription>
+            Enter a topic you want to learn about, and we'll create a structured
+            course outline for you.
+          </CardDescription>
+        </CardHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+            <CardContent>
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Course Title</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="e.g., Introduction to Rocket Science"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+            <CardFooter>
+              <Button type="submit" disabled={isLoading}>
+                {isLoading ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Wand2 className="mr-2 h-4 w-4" />
+                )}
+                Generate Course
+              </Button>
+            </CardFooter>
+          </form>
+        </Form>
       </Card>
+
+      {isLoading && (
+        <Card className="mt-8">
+          <CardContent className="pt-6 text-center">
+            <div className="flex justify-center items-center flex-col gap-4">
+              <Sparkles className="h-12 w-12 text-primary animate-pulse" />
+              <p className="text-muted-foreground">
+                Building your custom course...
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {course && (
+        <Card className="mt-8">
+          <CardHeader>
+            <CardTitle className="font-headline text-2xl">
+              {course.courseTitle}
+            </CardTitle>
+            <CardDescription>{course.description}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div>
+              <h3 className="text-lg font-semibold mb-2">Course Modules</h3>
+              <Accordion type="single" collapsible className="w-full">
+                {course.modules.map((module, index) => (
+                  <AccordionItem value={`item-${index}`} key={index}>
+                    <AccordionTrigger>
+                      <span className="text-left font-semibold">{`Module ${
+                        index + 1
+                      }: ${module.moduleTitle}`}</span>
+                    </AccordionTrigger>
+                    <AccordionContent className="prose prose-sm max-w-none text-muted-foreground space-y-4">
+                      <p>{module.summary}</p>
+                      <div>
+                        <h4 className="font-medium mb-2 text-foreground">Topics:</h4>
+                        <div className="flex flex-wrap gap-2">
+                            {module.topics.map((topic, topicIndex) => (
+                                <Badge key={topicIndex} variant="secondary">{topic}</Badge>
+                            ))}
+                        </div>
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
