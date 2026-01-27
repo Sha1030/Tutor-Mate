@@ -98,6 +98,18 @@ service cloud.firestore {
     }
 
     /**
+     * @description A student's enrolled courses. Only the student can manage their courses.
+     * @path /users/{studentId}/courses/{courseId}
+     * @principle Enforces document ownership for all operations on enrolled courses.
+     */
+     match /users/{studentId}/courses/{courseId} {
+      allow get, list: if isOwner(studentId);
+      allow create: if isOwner(studentId) && request.resource.data.userId == studentId;
+      allow update: if isExistingOwner(studentId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(studentId);
+    }
+
+    /**
      * @description A student's private academic records. Only accessible by the student.
      * @path /users/{studentId}/academicRecords/{academicRecordId}
      * @allow (get) User 'student123' can read their own academic record.

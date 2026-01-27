@@ -43,21 +43,69 @@
         "academicRecordId": {
           "type": "string",
           "description": "Reference to AcademicRecord. (Relationship: Student 1:1 AcademicRecord)"
-        },
-        "course": {
-          "type": "string",
-          "description": "The course the student is currently enrolled in."
-        },
-        "lastActive": {
-          "type": "string",
-          "description": "Timestamp of when the student was last active.",
-          "format": "date-time"
         }
       },
       "required": [
         "id",
         "email",
         "academicRecordId"
+      ]
+    },
+    "EnrolledCourse": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "EnrolledCourse",
+      "type": "object",
+      "description": "Represents a course that a student has enrolled in.",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the student who enrolled."
+        },
+        "courseTitle": {
+          "type": "string",
+          "description": "The title of the course."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the course."
+        },
+        "modules": {
+          "type": "array",
+          "description": "An array of course modules.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "moduleTitle": {
+                "type": "string"
+              },
+              "topics": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "summary": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "enrolledDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The date the student enrolled in the course."
+        },
+        "progress": {
+          "type": "number",
+          "description": "The index of the current module the student is on."
+        }
+      },
+      "required": [
+        "userId",
+        "courseTitle",
+        "modules",
+        "enrolledDate",
+        "progress"
       ]
     },
     "AcademicRecord": {
@@ -239,6 +287,26 @@
         }
       },
       {
+        "path": "/users/{studentId}/courses/{courseId}",
+        "definition": {
+          "entityName": "EnrolledCourse",
+          "schema": {
+            "$ref": "#/backend/entities/EnrolledCourse"
+          },
+          "description": "Collection to store courses a student has enrolled in.",
+          "params": [
+            {
+              "name": "studentId",
+              "description": "The Firebase UID of the student user."
+            },
+            {
+              "name": "courseId",
+              "description": "The unique ID of the enrolled course."
+            }
+          ]
+        }
+      },
+      {
         "path": "/users/{studentId}/academicRecords/{academicRecordId}",
         "definition": {
           "entityName": "AcademicRecord",
@@ -322,4 +390,3 @@
     "reasoning": "The Firestore structure is designed to support a personalized tutoring application, TutorMate, with a focus on security, scalability, and debuggability. The structure adheres to the principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are Not Filters).  \n\n**Authorization Independence:** Achieved primarily through path-based ownership for user-specific data (e.g., Student documents are stored under `/users/{userId}`). Data that needs to be globally available but restricted to admins (e.g., Content) is stored in top-level collections, with admin access managed through the `/roles_admin/{uid}` collection.\n\n**Structural Segregation:** Different data types with different access requirements are stored in separate collections.  Student-owned data is segregated under `/users/{userId}`, while global content and admin roles are stored at the top level.\n\n**Access Modeling:**  Path-based ownership is used for student data. Admin roles are managed using an existence-based check in the `/roles_admin/{uid}` collection. Membership maps are not explicitly used in this design, as collaborative features are not included in the requirements.\n\n**QAPs (Rules are Not Filters):** The structure supports secure `list` operations because each collection has a homogeneous security posture. For instance, listing documents in `/users/{userId}/academicRecords` is restricted to the user with the matching `userId`. Top-level collections like `/content` and `/roles_admin` need appropriate security rules to prevent unauthorized access.\n\n**Invariants:** The structure facilitates the enforcement of invariants such as ownership and timestamps, as security rules can easily validate the `studentId` field in `TutoringSession` documents against the currently authenticated user. Timestamps can be validated within security rules to ensure data integrity.\n\n**Admin Access:** Admin users are identified by the existence of a document with their UID in the `roles_admin` collection. This facilitates global authorization checks for admin-specific operations.\n\n**Relationships:** Relationships are primarily managed via document references. For example, `Student.academicRecordId` references the corresponding `AcademicRecord` document. While it might be tempting to embed the `AcademicRecord` within the `Student` document, keeping them separate allows for potentially different access control requirements in the future and avoids overly large documents."
   }
 }
-    

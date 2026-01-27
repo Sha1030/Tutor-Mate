@@ -44,6 +44,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 const formSchema = z.object({
   title: z.string().min(5, {
@@ -54,7 +56,11 @@ const formSchema = z.object({
 export default function StudentCoursesPage() {
   const [course, setCourse] = useState<GenerateCourseOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isEnrolling, setIsEnrolling] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -80,6 +86,37 @@ export default function StudentCoursesPage() {
     }
     setIsLoading(false);
   }
+
+  const handleEnroll = async () => {
+    if (!user || !firestore || !course) return;
+    setIsEnrolling(true);
+
+    const coursesCollection = collection(firestore, 'users', user.uid, 'courses');
+
+    try {
+      await addDocumentNonBlocking(coursesCollection, {
+        ...course,
+        userId: user.uid,
+        enrolledDate: new Date().toISOString(),
+        progress: 0, // Start at module 0
+      });
+
+      toast({
+        title: 'Enrolled!',
+        description: `You have been enrolled in ${course.courseTitle}.`,
+      });
+      setDialogOpen(false);
+    } catch (error) {
+      console.error('Failed to enroll in course:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Enrollment Failed',
+        description: 'There was an error enrolling you in the course. Please try again.',
+      });
+    } finally {
+      setIsEnrolling(false);
+    }
+  };
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -159,7 +196,7 @@ export default function StudentCoursesPage() {
             </CardDescription>
           </CardHeader>
           <CardFooter>
-            <Dialog>
+            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
                 <Button>View Details</Button>
               </DialogTrigger>
@@ -202,14 +239,10 @@ export default function StudentCoursesPage() {
                   </Accordion>
                 </div>
                 <DialogFooter>
-                  <Button
-                    onClick={() => {
-                      toast({
-                        title: 'Enrolled!',
-                        description: `You have been enrolled in ${course.courseTitle}.`,
-                      });
-                    }}
-                  >
+                  <Button onClick={handleEnroll} disabled={isEnrolling}>
+                    {isEnrolling && (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    )}
                     Enroll Now
                   </Button>
                 </DialogFooter>

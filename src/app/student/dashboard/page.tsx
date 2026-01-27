@@ -1,14 +1,13 @@
-"use client";
-
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
+'use client';
 import {
-  generatePersonalizedTutoringSession,
-  PersonalizedTutoringSessionOutput,
-} from "@/ai/flows/personalized-tutoring-session";
-import { Button } from "@/components/ui/button";
+  useUser,
+  useFirestore,
+  useCollection,
+  useMemoFirebase,
+} from '@/firebase';
+import { collection } from 'firebase/firestore';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -16,160 +15,113 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Sparkles, Wand2 } from "lucide-react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
-import { useToast } from "@/hooks/use-toast";
-
-const formSchema = z.object({
-  academicRecord: z.string().min(50, {
-    message: "Please provide at least 50 characters about your academic record.",
-  }),
-});
+} from '@/components/ui/card';
+import { ArrowRight, BookCopy, Loader2 } from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
 
 export default function StudentDashboardPage() {
-  const [session, setSession] = useState<PersonalizedTutoringSessionOutput | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
 
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      academicRecord: "",
-    },
-  });
+  const enrolledCoursesCollection = useMemoFirebase(
+    () => (user ? collection(firestore, 'users', user.uid, 'courses') : null),
+    [user, firestore]
+  );
 
-  async function onSubmit(values: z.infer<typeof formSchema>) {
-    setIsLoading(true);
-    setSession(null);
-    try {
-      const result = await generatePersonalizedTutoringSession(values);
-      setSession(result);
-    } catch (error) {
-      console.error("Failed to generate session:", error);
-      toast({
-        variant: "destructive",
-        title: "Generation Failed",
-        description: "There was an error generating your tutoring session. Please try again.",
-      });
-    }
-    setIsLoading(false);
+  const { data: enrolledCourses, isLoading } = useCollection(
+    enrolledCoursesCollection
+  );
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return (
     <div className="container mx-auto p-4 md:p-8">
       <header className="mb-8">
         <h1 className="text-3xl font-bold font-headline tracking-tight">
-          Personalized Tutoring Session
+          My Dashboard
         </h1>
         <p className="text-muted-foreground">
-          Let our AI create a study plan tailored just for you.
+          Welcome back! Continue your learning journey.
         </p>
       </header>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Generate Your Session</CardTitle>
-          <CardDescription>
-            Tell us about your academic background, including subjects you've studied, your strengths, and areas where you need help. The more detail, the better!
-          </CardDescription>
-        </CardHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-            <CardContent>
-              <FormField
-                control={form.control}
-                name="academicRecord"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Your Academic Record</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder="e.g., I'm a 10th-grade student struggling with Algebra, especially quadratic equations. I did well in Geometry last year but find abstract concepts difficult. My recent test score was a C-..."
-                        className="min-h-[150px]"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </CardContent>
-            <CardFooter>
-              <Button type="submit" disabled={isLoading}>
-                {isLoading ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Wand2 className="mr-2 h-4 w-4" />
-                )}
-                Generate Session
-              </Button>
-            </CardFooter>
-          </form>
-        </Form>
-      </Card>
-
-      {isLoading && (
-         <Card className="mt-8">
-            <CardContent className="pt-6 text-center">
-                <div className="flex justify-center items-center flex-col gap-4">
-                    <Sparkles className="h-12 w-12 text-primary animate-pulse" />
-                    <p className="text-muted-foreground">Crafting your personalized session...</p>
-                </div>
-            </CardContent>
-        </Card>
-      )}
-
-      {session && (
-        <Card className="mt-8">
+      <div className="space-y-8">
+        <Card>
           <CardHeader>
-            <CardTitle className="font-headline text-2xl">{session.sessionTitle}</CardTitle>
-            <CardDescription>
-              Here is your personalized plan. Work through each section to improve your understanding.
-            </CardDescription>
+            <CardTitle>Enrolled Courses</CardTitle>
+            <CardDescription>Your active and completed courses.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            <div>
-              <h3 className="text-lg font-semibold mb-2">Topics to Review</h3>
-              <div className="flex flex-wrap gap-2">
-                {session.topicsToReview.map((topic, index) => (
-                  <Badge key={index} variant="secondary">{topic}</Badge>
-                ))}
+          <CardContent>
+            {enrolledCourses && enrolledCourses.length > 0 ? (
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {enrolledCourses.map((course) => {
+                  const progressValue = course.modules
+                    ? ((course.progress || 0) / course.modules.length) * 100
+                    : 0;
+                  const isCompleted = course.progress >= course.modules.length;
+
+                  return (
+                    <Card key={course.id} className="flex flex-col">
+                      <CardHeader>
+                        <CardTitle className="text-lg">
+                          {course.courseTitle}
+                        </CardTitle>
+                        <CardDescription className="line-clamp-2">
+                          {course.description}
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="flex-grow">
+                        <div>
+                          <div className="flex justify-between items-center mb-1">
+                            <p className="text-sm text-muted-foreground">
+                              Progress
+                            </p>
+                            <p className="text-sm font-medium">
+                              {isCompleted
+                                ? 'Completed!'
+                                : `Module ${course.progress + 1} of ${
+                                    course.modules.length
+                                  }`}
+                            </p>
+                          </div>
+                          <Progress value={progressValue} />
+                        </div>
+                      </CardContent>
+                      <CardFooter>
+                        <Button asChild className="w-full">
+                          <Link href={`/student/courses/${course.id}`}>
+                            {isCompleted
+                              ? 'Review Course'
+                              : 'Continue Learning'}{' '}
+                            <ArrowRight className="ml-2 h-4 w-4" />
+                          </Link>
+                        </Button>
+                      </CardFooter>
+                    </Card>
+                  );
+                })}
               </div>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold mb-2">Practice Questions</h3>
-              <Accordion type="single" collapsible className="w-full">
-                {session.questions.map((question, index) => (
-                  <AccordionItem value={`item-${index}`} key={index}>
-                    <AccordionTrigger>
-                      <span className="text-left">{`Question ${index + 1}: ${question}`}</span>
-                    </AccordionTrigger>
-                    <AccordionContent className="prose prose-sm max-w-none text-muted-foreground">
-                      <strong>Hint:</strong> {session.hints[index] || "No hint available."}
-                    </AccordionContent>
-                  </AccordionItem>
-                ))}
-              </Accordion>
-            </div>
+            ) : (
+              <div className="text-center py-12">
+                <BookCopy className="mx-auto h-12 w-12 text-muted-foreground" />
+                <h3 className="mt-4 text-lg font-medium">No Courses Yet</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  You haven't enrolled in any courses.
+                </p>
+                <Button asChild className="mt-4">
+                  <Link href="/student/courses">Generate a New Course</Link>
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
-      )}
+      </div>
     </div>
   );
 }

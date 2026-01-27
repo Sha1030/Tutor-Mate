@@ -97,8 +97,6 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
             email: user.email,
             name: values.email.split('@')[0],
             academicRecordId: `record_for_${user.uid}`,
-            lastActive: new Date().toISOString(),
-            course: 'General Studies'
           });
         } else if (userType === "admin") {
           const adminDocRef = doc(firestore, "roles_admin", user.uid);
@@ -121,8 +119,7 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
             { merge: true }
           );
         } else if (userType === "student") {
-          const studentDocRef = doc(firestore, "users", user.uid);
-          await setDoc(studentDocRef, { lastActive: new Date().toISOString() }, { merge: true });
+          // No update needed on student sign-in for now
         }
       }
 
@@ -246,5 +243,3 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
     </Card>
   );
 }
-
-    
