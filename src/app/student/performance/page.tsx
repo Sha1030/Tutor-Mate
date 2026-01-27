@@ -103,15 +103,32 @@ export default function StudentPerformancePage() {
         recordToUse = newRecordData;
       }
 
-      if (!recordToUse?.grades) {
+      let academicDataForAI = recordToUse?.grades;
+
+      // If the existing record is the default "new student" placeholder,
+      // use the more detailed defaultAcademicRecord to ensure the AI has
+      // enough context to generate meaningful insights.
+      if (academicDataForAI) {
+        try {
+          const parsedGrades = JSON.parse(academicDataForAI);
+          if (parsedGrades.Status && parsedGrades.Status.includes("New student")) {
+            academicDataForAI = JSON.stringify(defaultAcademicRecord, null, 2);
+          }
+        } catch (e) {
+          // Not valid JSON, or doesn't have the Status field.
+          // Proceed with the existing data.
+        }
+      }
+
+      if (!academicDataForAI) {
         throw new Error('Academic record is missing grade data.');
       }
 
       const result = await generatePersonalizedTutoringSession({
         academicRecord:
-          typeof recordToUse.grades === 'string'
-            ? recordToUse.grades
-            : JSON.stringify(recordToUse.grades),
+          typeof academicDataForAI === 'string'
+            ? academicDataForAI
+            : JSON.stringify(academicDataForAI),
       });
       setInsights(result);
     } catch (error) {
