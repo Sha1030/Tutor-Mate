@@ -14,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { BookCheck, Clock, Award } from 'lucide-react';
+import { BookCheck, Clock } from 'lucide-react';
 import {
   ChartContainer,
   ChartTooltip,
@@ -48,9 +48,18 @@ export default function StudentProgressPage() {
       user ? collection(firestore, 'users', user.uid, 'tutoringSessions') : null,
     [user, firestore]
   );
+  
+  const enrolledCoursesCollection = useMemoFirebase(
+    () => (user ? collection(firestore, 'users', user.uid, 'courses') : null),
+    [user, firestore]
+  );
 
   const { data: sessions, isLoading: isSessionsLoading } = useCollection(
     tutoringSessionsCollection
+  );
+  
+  const { data: enrolledCourses, isLoading: areCoursesLoading } = useCollection(
+    enrolledCoursesCollection
   );
 
   const totalSessions = sessions?.length || 0;
@@ -105,10 +114,13 @@ export default function StudentProgressPage() {
     }));
   }, [sessions]);
 
-  // Placeholder for overall score calculation, which would require more complex queries.
-  const overallScore = 85;
+  const completedCourses = useMemo(() => {
+    if (!enrolledCourses) return 0;
+    return enrolledCourses.filter(course => course.progress >= course.modules.length).length;
+  }, [enrolledCourses]);
 
-  const isLoading = isUserLoading || isSessionsLoading;
+
+  const isLoading = isUserLoading || isSessionsLoading || areCoursesLoading;
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -161,14 +173,14 @@ export default function StudentProgressPage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">
-                  Overall Score
+                  Courses Completed
                 </CardTitle>
-                <Award className="h-4 w-4 text-muted-foreground" />
+                <BookCheck className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{overallScore}%</div>
+                <div className="text-2xl font-bold">{completedCourses}</div>
                 <p className="text-xs text-muted-foreground">
-                  Average score in quizzes (placeholder)
+                  Number of courses you've completed
                 </p>
               </CardContent>
             </Card>
@@ -227,5 +239,3 @@ export default function StudentProgressPage() {
     </div>
   );
 }
-
-    

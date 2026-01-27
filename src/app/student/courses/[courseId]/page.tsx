@@ -58,6 +58,12 @@ export default function CourseViewerPage() {
   const currentModule = !isCompleted
     ? course.modules[currentModuleIndex]
     : null;
+    
+  const isQuiz =
+    !isCompleted &&
+    currentModule &&
+    currentModule.questions &&
+    currentModule.questions.length > 0;
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -90,10 +96,26 @@ export default function CourseViewerPage() {
                   )
                 )}
               </div>
+              <div className="mt-6 prose max-w-none text-foreground/90">
+                {currentModule.content.split('\n').filter(p => p.length > 0).map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+              </div>
+              {isQuiz && (
+                <div className="mt-6">
+                  <h3 className="font-semibold mb-4 text-foreground">
+                    Quiz Questions
+                  </h3>
+                  <ul className="list-decimal list-inside space-y-2">
+                    {currentModule.questions.map((question: string, qIndex: number) => (
+                        <li key={qIndex}>{question}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </CardContent>
             <CardFooter>
               <Button onClick={handleFinishModule}>
-                Finish Module <ArrowRight className="ml-2 h-4 w-4" />
+                {isQuiz ? 'Finish Quiz' : 'Finish Module'}{' '}
+                <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </CardFooter>
           </>

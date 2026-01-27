@@ -44,7 +44,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 
 const formSchema = z.object({
@@ -61,6 +61,14 @@ export default function StudentCoursesPage() {
   const { toast } = useToast();
   const { user } = useUser();
   const firestore = useFirestore();
+
+  const enrolledCoursesCollection = useMemoFirebase(
+    () => (user ? collection(firestore, 'users', user.uid, 'courses') : null),
+    [user, firestore]
+  );
+  const { data: enrolledCourses } = useCollection(enrolledCoursesCollection);
+  
+  const isEnrolled = course && enrolledCourses?.some(c => c.courseTitle === course.courseTitle);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -94,7 +102,7 @@ export default function StudentCoursesPage() {
     const coursesCollection = collection(firestore, 'users', user.uid, 'courses');
 
     try {
-      await addDocumentNonBlocking(coursesCollection, {
+      addDocumentNonBlocking(coursesCollection, {
         ...course,
         userId: user.uid,
         enrolledDate: new Date().toISOString(),
@@ -222,6 +230,14 @@ export default function StudentCoursesPage() {
                         <AccordionContent className="prose prose-sm max-w-none text-muted-foreground space-y-4">
                           <p>{module.summary}</p>
                           <div>
+                              <h4 className="font-medium mb-2 text-foreground">
+                                  Content:
+                              </h4>
+                              <div className="space-y-2">
+                              {module.content.split('\n').map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+                              </div>
+                          </div>
+                          <div>
                             <h4 className="font-medium mb-2 text-foreground">
                               Topics:
                             </h4>
@@ -233,17 +249,30 @@ export default function StudentCoursesPage() {
                               ))}
                             </div>
                           </div>
+                          {module.questions && module.questions.length > 0 && (
+                            <div>
+                              <h4 className="font-medium mb-2 text-foreground">
+                                Quiz Questions:
+                              </h4>
+                              <ul className="list-disc pl-5 space-y-2">
+                                {module.questions.map((q, i) => <li key={i}>{q}</li>)}
+                              </ul>
+                            </div>
+                          )}
                         </AccordionContent>
                       </AccordionItem>
                     ))}
                   </Accordion>
                 </div>
                 <DialogFooter>
-                  <Button onClick={handleEnroll} disabled={isEnrolling}>
-                    {isEnrolling && (
+                  <Button onClick={handleEnroll} disabled={isEnrolling || !!isEnrolled}>
+                    {isEnrolling ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : isEnrolled ? (
+                      'Already Enrolled'
+                    ) : (
+                      'Enroll Now'
                     )}
-                    Enroll Now
                   </Button>
                 </DialogFooter>
               </DialogContent>
