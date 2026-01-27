@@ -24,12 +24,17 @@ import {
 } from "@/components/ui/card";
 import Link from "next/link";
 import { BookOpen, Loader2 } from "lucide-react";
-import { useAuth, initiateEmailSignIn, initiateEmailSignUp, useUser, errorEmitter, useFirestore, setDocumentNonBlocking } from "@/firebase";
+import { useAuth, useUser, useFirestore } from "@/firebase";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { FirebaseError } from "firebase/app";
 import { cn } from "@/lib/utils";
-import { doc } from "firebase/firestore";
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  UserCredential,
+} from "firebase/auth";
+import { doc, setDoc } from "firebase/firestore";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -62,66 +67,87 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
       password: "",
     },
   });
-  
-  // Redirect if user is already logged in or after successful login/signup
+
+  // Redirect if user is already logged in
   useEffect(() => {
     if (!isUserLoading && user) {
-      const targetPath = userType === "admin" ? "/admin/dashboard" : "/student/dashboard";
+      const targetPath =
+        userType === "admin" ? "/admin/dashboard" : "/student/dashboard";
       router.push(targetPath);
     }
   }, [user, isUserLoading, router, userType]);
-  
-  // Handle auth errors from the global event emitter
-  useEffect(() => {
-    const handleError = (error: FirebaseError) => {
-      setIsAuthLoading(false);
-      let description = "An unexpected error occurred. Please try again.";
-      
-      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
-          description = "Invalid email or password. Please check your credentials and try again.";
-      } else if (error.code === 'auth/email-already-in-use') {
-          description = "An account with this email address already exists.";
-      } else if (error.message) {
-        description = error.message;
+
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!auth || !firestore) return;
+    setIsAuthLoading(true);
+
+    try {
+      let userCredential: UserCredential;
+      if (isSignUp) {
+        userCredential = await createUserWithEmailAndPassword(
+          auth,
+          values.email,
+          values.password
+        );
+        const user = userCredential.user;
+        if (userType === "student") {
+          const userDocRef = doc(firestore, "users", user.uid);
+          await setDoc(userDocRef, {
+            id: user.uid,
+            email: user.email,
+            academicRecordId: `record_for_${user.uid}`,
+          });
+        } else if (userType === "admin") {
+          const adminDocRef = doc(firestore, "roles_admin", user.uid);
+          await setDoc(adminDocRef, { id: user.uid, email: user.email });
+        }
+      } else {
+        // Sign In
+        userCredential = await signInWithEmailAndPassword(
+          auth,
+          values.email,
+          values.password
+        );
+        if (userType === "admin") {
+          const user = userCredential.user;
+          const adminDocRef = doc(firestore, "roles_admin", user.uid);
+          // Await the write to fix the race condition
+          await setDoc(
+            adminDocRef,
+            { id: user.uid, email: user.email },
+            { merge: true }
+          );
+        }
       }
-      
+
+      // Redirect on success
+      const targetPath =
+        userType === "admin" ? "/admin/dashboard" : "/student/dashboard";
+      router.push(targetPath);
+    } catch (error: any) {
+      setIsAuthLoading(false); // Stop loading on error
+
+      let description = "An unexpected error occurred. Please try again.";
+      if (error instanceof FirebaseError) {
+        if (
+          error.code === "auth/invalid-credential" ||
+          error.code === "auth/wrong-password" ||
+          error.code === "auth/user-not-found"
+        ) {
+          description =
+            "Invalid email or password. Please check your credentials and try again.";
+        } else if (error.code === "auth/email-already-in-use") {
+          description = "An account with this email address already exists.";
+        } else {
+          description = error.message;
+        }
+      }
+
       toast({
         variant: "destructive",
         title: isSignUp ? "Sign Up Failed" : "Sign In Failed",
         description: description,
       });
-    };
-
-    errorEmitter.on('auth-error', handleError);
-
-    return () => {
-      errorEmitter.off('auth-error', handleError);
-    };
-  }, [toast, isSignUp]);
-
-
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!auth || !firestore) return;
-    setIsAuthLoading(true);
-
-    if (isSignUp) {
-      initiateEmailSignUp(auth, firestore, values.email, values.password, userType)
-        .catch(() => {
-          // Error is handled by the global emitter
-        });
-    } else {
-      initiateEmailSignIn(auth, values.email, values.password)
-        .then(userCredential => {
-            if (userType === 'admin') {
-                const user = userCredential.user;
-                const adminDocRef = doc(firestore, "roles_admin", user.uid);
-                // This will create or update the admin role document, ensuring the user has admin privileges.
-                setDocumentNonBlocking(adminDocRef, { id: user.uid, email: user.email }, { merge: true });
-            }
-        })
-        .catch(() => {
-          // Error is handled by the global emitter
-        });
     }
   }
 
@@ -131,7 +157,7 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
     <Card className="w-full max-w-sm">
       <CardHeader className="text-center">
         <div className="flex justify-center mb-4">
-            <BookOpen className="w-12 h-12 text-primary"/>
+          <BookOpen className="w-12 h-12 text-primary" />
         </div>
         <CardTitle className="text-2xl font-headline">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
@@ -146,7 +172,11 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="name@example.com" {...field} disabled={isLoading} />
+                    <Input
+                      placeholder="name@example.com"
+                      {...field}
+                      disabled={isLoading}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -161,13 +191,21 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
                     <FormLabel>Password</FormLabel>
                     <Link
                       href="#"
-                      className={cn("text-sm font-medium text-primary hover:underline", isLoading && "pointer-events-none opacity-50")}
+                      className={cn(
+                        "text-sm font-medium text-primary hover:underline",
+                        isLoading && "pointer-events-none opacity-50"
+                      )}
                     >
                       Forgot password?
                     </Link>
                   </div>
                   <FormControl>
-                    <Input type="password" placeholder="••••••••" {...field} disabled={isLoading}/>
+                    <Input
+                      type="password"
+                      placeholder="••••••••"
+                      {...field}
+                      disabled={isLoading}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -176,11 +214,23 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (isSignUp ? 'Sign Up' : 'Sign In')}
+              {isLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : isSignUp ? (
+                "Sign Up"
+              ) : (
+                "Sign In"
+              )}
             </Button>
             <p className="text-sm text-muted-foreground text-center">
               {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-              <Button variant="link" type="button" onClick={() => setIsSignUp(!isSignUp)} className="text-primary font-medium hover:underline p-0 h-auto" disabled={isLoading}>
+              <Button
+                variant="link"
+                type="button"
+                onClick={() => setIsSignUp(!isSignUp)}
+                className="text-primary font-medium hover:underline p-0 h-auto"
+                disabled={isLoading}
+              >
                 {isSignUp ? "Sign In" : "Sign up"}
               </Button>
             </p>
