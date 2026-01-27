@@ -5,7 +5,7 @@ import {
   useCollection,
   useMemoFirebase,
 } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,7 +24,13 @@ export default function StudentDashboardPage() {
   const firestore = useFirestore();
 
   const enrolledCoursesCollection = useMemoFirebase(
-    () => (user ? collection(firestore, 'users', user.uid, 'courses') : null),
+    () =>
+      user
+        ? query(
+            collection(firestore, 'users', user.uid, 'courses'),
+            orderBy('enrolledDate', 'desc')
+          )
+        : null,
     [user, firestore]
   );
 
