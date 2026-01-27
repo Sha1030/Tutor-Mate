@@ -92,12 +92,21 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
         const user = userCredential.user;
         if (userType === "student") {
           const userDocRef = doc(firestore, "users", user.uid);
+          const academicRecordId = `record_for_${user.uid}`;
           await setDoc(userDocRef, {
             id: user.uid,
             email: user.email,
             name: values.email.split('@')[0],
-            academicRecordId: `record_for_${user.uid}`,
+            academicRecordId: academicRecordId,
           });
+           // Create a default academic record for the new student
+          const academicRecordRef = doc(firestore, "users", user.uid, "academicRecords", academicRecordId);
+          await setDoc(academicRecordRef, {
+            id: academicRecordId,
+            studentId: user.uid,
+            grades: JSON.stringify({ "Status": "New student, no academic data yet." }),
+          });
+
         } else if (userType === "admin") {
           const adminDocRef = doc(firestore, "roles_admin", user.uid);
           await setDoc(adminDocRef, { id: user.uid, email: user.email });
