@@ -24,11 +24,12 @@ import {
 } from "@/components/ui/card";
 import Link from "next/link";
 import { BookOpen, Loader2 } from "lucide-react";
-import { useAuth, initiateEmailSignIn, initiateEmailSignUp, useUser, errorEmitter, useFirestore } from "@/firebase";
+import { useAuth, initiateEmailSignIn, initiateEmailSignUp, useUser, errorEmitter, useFirestore, setDocumentNonBlocking } from "@/firebase";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { FirebaseError } from "firebase/app";
 import { cn } from "@/lib/utils";
+import { doc } from "firebase/firestore";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -104,9 +105,23 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
     setIsAuthLoading(true);
 
     if (isSignUp) {
-      initiateEmailSignUp(auth, firestore, values.email, values.password, userType);
+      initiateEmailSignUp(auth, firestore, values.email, values.password, userType)
+        .catch(() => {
+          // Error is handled by the global emitter
+        });
     } else {
-      initiateEmailSignIn(auth, values.email, values.password);
+      initiateEmailSignIn(auth, values.email, values.password)
+        .then(userCredential => {
+            if (userType === 'admin') {
+                const user = userCredential.user;
+                const adminDocRef = doc(firestore, "roles_admin", user.uid);
+                // This will create or update the admin role document, ensuring the user has admin privileges.
+                setDocumentNonBlocking(adminDocRef, { id: user.uid, email: user.email }, { merge: true });
+            }
+        })
+        .catch(() => {
+          // Error is handled by the global emitter
+        });
     }
   }
 
