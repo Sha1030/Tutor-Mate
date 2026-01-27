@@ -95,7 +95,33 @@
                 "type": "array",
                 "description": "A list of quiz questions for the module, if it's a quiz.",
                 "items": {
-                  "type": "string"
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "question": {
+                          "type": "string"
+                        },
+                        "options": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "correctAnswerIndex": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "question",
+                        "options",
+                        "correctAnswerIndex"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -149,7 +175,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "TutoringSession",
       "type": "object",
-      "description": "Represents a single tutoring session.",
+      "description": "Represents a single tutoring session or a quiz attempt.",
       "properties": {
         "id": {
           "type": "string",
@@ -158,6 +184,18 @@
         "studentId": {
           "type": "string",
           "description": "Reference to Student. (Relationship: Student 1:N TutoringSession)"
+        },
+        "courseId": {
+          "type": "string",
+          "description": "Reference to the course if this is a quiz session."
+        },
+        "sessionType": {
+          "type": "string",
+          "description": "The type of session.",
+          "enum": [
+            "tutoring",
+            "quiz"
+          ]
         },
         "contentIds": {
           "type": "array",
@@ -168,21 +206,23 @@
         },
         "startTime": {
           "type": "string",
-          "description": "Timestamp indicating when the tutoring session started.",
+          "description": "Timestamp indicating when the session started.",
           "format": "date-time"
         },
         "endTime": {
           "type": "string",
-          "description": "Timestamp indicating when the tutoring session ended.",
+          "description": "Timestamp indicating when the session ended.",
           "format": "date-time"
+        },
+        "score": {
+          "type": "number",
+          "description": "The score for a quiz session, as a percentage (0-100)."
         }
       },
       "required": [
         "id",
         "studentId",
-        "contentIds",
-        "startTime",
-        "endTime"
+        "startTime"
       ]
     },
     "Content": {
