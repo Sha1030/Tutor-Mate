@@ -1,0 +1,311 @@
+{
+  "entities": {
+    "Admin": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Admin",
+      "type": "object",
+      "description": "Represents an administrator user in the TutorMate application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Admin entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the administrator.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "email"
+      ]
+    },
+    "Student": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Student",
+      "type": "object",
+      "description": "Represents a student user in the TutorMate application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Student entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the student.",
+          "format": "email"
+        },
+        "academicRecordId": {
+          "type": "string",
+          "description": "Reference to AcademicRecord. (Relationship: Student 1:1 AcademicRecord)"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "academicRecordId"
+      ]
+    },
+    "AcademicRecord": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AcademicRecord",
+      "type": "object",
+      "description": "Represents a student's academic record, used for personalized tutoring.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the AcademicRecord entity."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Reference to Student. (Relationship: AcademicRecord 1:1 Student)"
+        },
+        "grades": {
+          "type": "string",
+          "description": "JSON string representing a student's grades for various subjects. This can include information such as current grade, recent test scores, and areas of weakness.",
+          "format": "json-string"
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "grades"
+      ]
+    },
+    "TutoringSession": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "TutoringSession",
+      "type": "object",
+      "description": "Represents a single tutoring session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the TutoringSession entity."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Reference to Student. (Relationship: Student 1:N TutoringSession)"
+        },
+        "contentIds": {
+          "type": "array",
+          "description": "References to Content. (Relationship: Content N:N TutoringSession)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Timestamp indicating when the tutoring session started.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Timestamp indicating when the tutoring session ended.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "contentIds",
+        "startTime",
+        "endTime"
+      ]
+    },
+    "Content": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Content",
+      "type": "object",
+      "description": "Represents a piece of content used in tutoring sessions (e.g., video, question, hint).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Content entity."
+        },
+        "contentType": {
+          "type": "string",
+          "description": "Type of content (e.g., 'video', 'multiple-choice', 'hint')."
+        },
+        "contentData": {
+          "type": "string",
+          "description": "The actual content data (e.g., URL for video, JSON for question).",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "contentType",
+        "contentData"
+      ]
+    },
+    "QuestionResponse": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "QuestionResponse",
+      "type": "object",
+      "description": "Represents a student's response to a multiple-choice question during a tutoring session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the QuestionResponse entity."
+        },
+        "tutoringSessionId": {
+          "type": "string",
+          "description": "Reference to TutoringSession. (Relationship: TutoringSession 1:N QuestionResponse)"
+        },
+        "contentId": {
+          "type": "string",
+          "description": "Reference to Content. (Relationship: Content 1:N QuestionResponse)"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Reference to Student. (Relationship: Student 1:N QuestionResponse)"
+        },
+        "selectedAnswer": {
+          "type": "string",
+          "description": "The answer selected by the student."
+        },
+        "isCorrect": {
+          "type": "boolean",
+          "description": "Indicates whether the student's answer was correct."
+        },
+        "responseTime": {
+          "type": "number",
+          "description": "The time (in seconds) it took for the student to answer the question."
+        }
+      },
+      "required": [
+        "id",
+        "tutoringSessionId",
+        "studentId",
+        "contentId",
+        "selectedAnswer",
+        "isCorrect",
+        "responseTime"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "Admin",
+          "schema": {
+            "$ref": "#/backend/entities/Admin"
+          },
+          "description": "Collection to store admin user IDs. Existence of a document signifies admin role.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase UID of the admin user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "Student",
+          "schema": {
+            "$ref": "#/backend/entities/Student"
+          },
+          "description": "Collection to store student profiles. Root path for all student related data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase UID of the student user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{studentId}/academicRecords/{academicRecordId}",
+        "definition": {
+          "entityName": "AcademicRecord",
+          "schema": {
+            "$ref": "#/backend/entities/AcademicRecord"
+          },
+          "description": "Collection to store academic records of students. Each record is unique to a student.",
+          "params": [
+            {
+              "name": "studentId",
+              "description": "The Firebase UID of the student user."
+            },
+            {
+              "name": "academicRecordId",
+              "description": "The unique ID of the academic record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{studentId}/tutoringSessions/{tutoringSessionId}",
+        "definition": {
+          "entityName": "TutoringSession",
+          "schema": {
+            "$ref": "#/backend/entities/TutoringSession"
+          },
+          "description": "Collection to store tutoring sessions for each student.",
+          "params": [
+            {
+              "name": "studentId",
+              "description": "The Firebase UID of the student user."
+            },
+            {
+              "name": "tutoringSessionId",
+              "description": "The unique ID of the tutoring session."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/content/{contentId}",
+        "definition": {
+          "entityName": "Content",
+          "schema": {
+            "$ref": "#/backend/entities/Content"
+          },
+          "description": "Collection to store content available for tutoring sessions.  Admin role is required to create/update.",
+          "params": [
+            {
+              "name": "contentId",
+              "description": "The unique ID of the content item."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{studentId}/tutoringSessions/{tutoringSessionId}/questionResponses/{questionResponseId}",
+        "definition": {
+          "entityName": "QuestionResponse",
+          "schema": {
+            "$ref": "#/backend/entities/QuestionResponse"
+          },
+          "description": "Collection to store student responses to questions during tutoring sessions.",
+          "params": [
+            {
+              "name": "studentId",
+              "description": "The Firebase UID of the student user."
+            },
+            {
+              "name": "tutoringSessionId",
+              "description": "The unique ID of the tutoring session."
+            },
+            {
+              "name": "questionResponseId",
+              "description": "The unique ID of the question response."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support a personalized tutoring application, TutorMate, with a focus on security, scalability, and debuggability. The structure adheres to the principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are Not Filters).  \n\n**Authorization Independence:** Achieved primarily through path-based ownership for user-specific data (e.g., Student documents are stored under `/users/{userId}`). Data that needs to be globally available but restricted to admins (e.g., Content) is stored in top-level collections, with admin access managed through the `/roles_admin/{uid}` collection.\n\n**Structural Segregation:** Different data types with different access requirements are stored in separate collections.  Student-owned data is segregated under `/users/{userId}`, while global content and admin roles are stored at the top level.\n\n**Access Modeling:**  Path-based ownership is used for student data. Admin roles are managed using an existence-based check in the `/roles_admin/{uid}` collection. Membership maps are not explicitly used in this design, as collaborative features are not included in the requirements.\n\n**QAPs (Rules are Not Filters):** The structure supports secure `list` operations because each collection has a homogeneous security posture. For instance, listing documents in `/users/{userId}/academicRecords` is restricted to the user with the matching `userId`. Top-level collections like `/content` and `/roles_admin` need appropriate security rules to prevent unauthorized access.\n\n**Invariants:** The structure facilitates the enforcement of invariants such as ownership and timestamps, as security rules can easily validate the `studentId` field in `TutoringSession` documents against the currently authenticated user. Timestamps can be validated within security rules to ensure data integrity.\n\n**Admin Access:** Admin users are identified by the existence of a document with their UID in the `roles_admin` collection. This facilitates global authorization checks for admin-specific operations.\n\n**Relationships:** Relationships are primarily managed via document references. For example, `Student.academicRecordId` references the corresponding `AcademicRecord` document. While it might be tempting to embed the `AcademicRecord` within the `Student` document, keeping them separate allows for potentially different access control requirements in the future and avoids overly large documents."
+  }
+}
