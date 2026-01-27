@@ -35,6 +35,15 @@ import {
 } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 
 const formSchema = z.object({
   title: z.string().min(5, {
@@ -138,41 +147,75 @@ export default function StudentCoursesPage() {
         </Card>
       )}
 
-      {course && (
+      {course && !isLoading && (
         <Card className="mt-8">
           <CardHeader>
             <CardTitle className="font-headline text-2xl">
               {course.courseTitle}
             </CardTitle>
-            <CardDescription>{course.description}</CardDescription>
+            <CardDescription>
+              Your custom course has been generated. Click below to see the
+              details.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            <div>
-              <h3 className="text-lg font-semibold mb-2">Course Modules</h3>
-              <Accordion type="single" collapsible className="w-full">
-                {course.modules.map((module, index) => (
-                  <AccordionItem value={`item-${index}`} key={index}>
-                    <AccordionTrigger>
-                      <span className="text-left font-semibold">{`Module ${
-                        index + 1
-                      }: ${module.moduleTitle}`}</span>
-                    </AccordionTrigger>
-                    <AccordionContent className="prose prose-sm max-w-none text-muted-foreground space-y-4">
-                      <p>{module.summary}</p>
-                      <div>
-                        <h4 className="font-medium mb-2 text-foreground">Topics:</h4>
-                        <div className="flex flex-wrap gap-2">
-                            {module.topics.map((topic, topicIndex) => (
-                                <Badge key={topicIndex} variant="secondary">{topic}</Badge>
-                            ))}
-                        </div>
-                      </div>
-                    </AccordionContent>
-                  </AccordionItem>
-                ))}
-              </Accordion>
-            </div>
-          </CardContent>
+          <CardFooter>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button>View Details</Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[625px]">
+                <DialogHeader>
+                  <DialogTitle className="font-headline text-2xl">
+                    {course.courseTitle}
+                  </DialogTitle>
+                  <DialogDescription>{course.description}</DialogDescription>
+                </DialogHeader>
+                <div className="max-h-[60vh] overflow-y-auto p-1 -mx-1 pr-3">
+                  <h3 className="text-lg font-semibold mb-2 px-1">
+                    Course Modules
+                  </h3>
+                  <Accordion type="single" collapsible className="w-full">
+                    {course.modules.map((module, index) => (
+                      <AccordionItem value={`item-${index}`} key={index}>
+                        <AccordionTrigger>
+                          <span className="text-left font-semibold">{`Module ${
+                            index + 1
+                          }: ${module.moduleTitle}`}</span>
+                        </AccordionTrigger>
+                        <AccordionContent className="prose prose-sm max-w-none text-muted-foreground space-y-4">
+                          <p>{module.summary}</p>
+                          <div>
+                            <h4 className="font-medium mb-2 text-foreground">
+                              Topics:
+                            </h4>
+                            <div className="flex flex-wrap gap-2">
+                              {module.topics.map((topic, topicIndex) => (
+                                <Badge key={topicIndex} variant="secondary">
+                                  {topic}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        </AccordionContent>
+                      </AccordionItem>
+                    ))}
+                  </Accordion>
+                </div>
+                <DialogFooter>
+                  <Button
+                    onClick={() => {
+                      toast({
+                        title: 'Enrolled!',
+                        description: `You have been enrolled in ${course.courseTitle}.`,
+                      });
+                    }}
+                  >
+                    Enroll Now
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </CardFooter>
         </Card>
       )}
     </div>
