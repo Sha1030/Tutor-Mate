@@ -5,13 +5,6 @@ import {
   generatePersonalizedTutoringSession,
   PersonalizedTutoringSessionOutput,
 } from '@/ai/flows/personalized-tutoring-session';
-import {
-  useUser,
-  useFirestore,
-  useDoc,
-  useMemoFirebase,
-} from '@/firebase';
-import { doc, setDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -30,105 +23,43 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 
-const defaultAcademicRecord = {
-  Overall: {
-    grade: 'B+',
-    notes:
-      'Student shows good potential but needs to work on consistency across subjects. Recently scored well in Biology but struggled with a recent Algebra test.',
-  },
-  Mathematics: {
-    grade: 'C+',
-    recent_scores: ['65% on Algebra Quiz'],
-    notes: 'Struggles with complex algebraic equations and word problems.',
-  },
-  Science: {
-    grade: 'A-',
-    recent_scores: ['92% on Biology Exam'],
-    notes: 'Excellent understanding of cellular biology. Chemistry concepts are solid.',
-  },
-};
+const exampleInput = `Overall:
+Grade: B+
+Notes: I'm doing pretty well in most subjects, but I'm struggling to keep up with my Algebra homework. My last test score was a 65%.
+
+Subjects:
+- Mathematics (Algebra): C+
+- Science (Biology): A-
+- English: B
+`;
 
 export default function StudentPerformancePage() {
   const [insights, setInsights] =
     useState<PersonalizedTutoringSessionOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
-  const { user } = useUser();
-  const firestore = useFirestore();
-
-  const userDocRef = useMemoFirebase(
-    () => (user ? doc(firestore, 'users', user.uid) : null),
-    [user, firestore]
-  );
-  const { data: studentData, isLoading: isStudentLoading } =
-    useDoc(userDocRef);
-
-  const academicRecordRef = useMemoFirebase(
-    () =>
-      firestore && studentData?.academicRecordId
-        ? doc(
-            firestore,
-            'users',
-            studentData.id,
-            'academicRecords',
-            studentData.academicRecordId
-          )
-        : null,
-    [firestore, studentData]
-  );
-  const { data: academicRecord, isLoading: isRecordLoading } =
-    useDoc(academicRecordRef);
+  const [academicInput, setAcademicInput] = useState<string>(exampleInput);
 
   async function handleGenerateInsights() {
-    if (!user || !firestore || !studentData) return;
+    if (!academicInput.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Input Required',
+        description:
+          'Please describe your academic performance before generating insights.',
+      });
+      return;
+    }
 
     setIsLoading(true);
     setInsights(null);
-    let recordToUse = academicRecord;
 
     try {
-      if (!recordToUse) {
-        if (!academicRecordRef) {
-          throw new Error(
-            'Cannot generate insights: academic record reference is not available.'
-          );
-        }
-        const newRecordData = {
-          id: studentData.academicRecordId,
-          studentId: user.uid,
-          grades: JSON.stringify(defaultAcademicRecord, null, 2),
-        };
-        await setDoc(academicRecordRef, newRecordData);
-        recordToUse = newRecordData;
-      }
-
-      let academicDataForAI = recordToUse?.grades;
-
-      // If the existing record is the default "new student" placeholder,
-      // use the more detailed defaultAcademicRecord to ensure the AI has
-      // enough context to generate meaningful insights.
-      if (academicDataForAI) {
-        try {
-          const parsedGrades = JSON.parse(academicDataForAI);
-          if (parsedGrades.Status && parsedGrades.Status.includes("New student")) {
-            academicDataForAI = JSON.stringify(defaultAcademicRecord, null, 2);
-          }
-        } catch (e) {
-          // Not valid JSON, or doesn't have the Status field.
-          // Proceed with the existing data.
-        }
-      }
-
-      if (!academicDataForAI) {
-        throw new Error('Academic record is missing grade data.');
-      }
-
       const result = await generatePersonalizedTutoringSession({
-        academicRecord:
-          typeof academicDataForAI === 'string'
-            ? academicDataForAI
-            : JSON.stringify(academicDataForAI),
+        academicRecord: academicInput,
       });
       setInsights(result);
     } catch (error) {
@@ -143,8 +74,6 @@ export default function StudentPerformancePage() {
     setIsLoading(false);
   }
 
-  const pageLoading = isStudentLoading || isRecordLoading;
-
   return (
     <div className="container mx-auto p-4 md:p-8">
       <header className="mb-8">
@@ -156,32 +85,41 @@ export default function StudentPerformancePage() {
         </p>
       </header>
 
-      {pageLoading ? (
-        <div className="flex h-64 w-full items-center justify-center rounded-lg border bg-card">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Generate AI Tutoring Session</CardTitle>
-            <CardDescription>
-              Click the button to generate a personalized tutoring session based
-              on your academic performance. The AI will identify areas for
-              improvement and create a focused study plan.
-            </CardDescription>
-          </CardHeader>
-          <CardFooter>
-            <Button onClick={handleGenerateInsights} disabled={isLoading}>
-              {isLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Wand2 className="mr-2 h-4 w-4" />
-              )}
-              Generate Insights
-            </Button>
-          </CardFooter>
-        </Card>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle>Generate AI Tutoring Session</CardTitle>
+          <CardDescription>
+            Describe your academic performance below. Include subjects, recent
+            grades or scores, and any areas where you're struggling. The more
+            detail you provide, the better the AI-generated study plan will be.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid w-full gap-2">
+            <Label htmlFor="performance-input">Your Academic Performance</Label>
+            <Textarea
+              id="performance-input"
+              placeholder="e.g., I'm getting a B in Math but I failed my last test on fractions..."
+              value={academicInput}
+              onChange={(e) => setAcademicInput(e.target.value)}
+              rows={8}
+            />
+          </div>
+        </CardContent>
+        <CardFooter>
+          <Button
+            onClick={handleGenerateInsights}
+            disabled={isLoading || !academicInput.trim()}
+          >
+            {isLoading ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Wand2 className="mr-2 h-4 w-4" />
+            )}
+            Generate Insights
+          </Button>
+        </CardFooter>
+      </Card>
 
       {isLoading && (
         <Card className="mt-8">
