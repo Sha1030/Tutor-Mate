@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/card";
 import Link from "next/link";
 import { BookOpen, Loader2 } from "lucide-react";
-import { useAuth, initiateEmailSignIn, initiateEmailSignUp, useUser, errorEmitter } from "@/firebase";
+import { useAuth, initiateEmailSignIn, initiateEmailSignUp, useUser, errorEmitter, useFirestore } from "@/firebase";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { FirebaseError } from "firebase/app";
@@ -48,6 +48,7 @@ type LoginFormProps = {
 export function LoginForm({ userType, title, description }: LoginFormProps) {
   const router = useRouter();
   const auth = useAuth();
+  const firestore = useFirestore();
   const { toast } = useToast();
   const [isSignUp, setIsSignUp] = useState(false);
   const { user, isUserLoading } = useUser();
@@ -99,11 +100,11 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
 
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!auth) return;
+    if (!auth || !firestore) return;
     setIsAuthLoading(true);
 
     if (isSignUp) {
-      initiateEmailSignUp(auth, values.email, values.password);
+      initiateEmailSignUp(auth, firestore, values.email, values.password, userType);
     } else {
       initiateEmailSignIn(auth, values.email, values.password);
     }
