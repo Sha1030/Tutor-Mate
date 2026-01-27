@@ -8,7 +8,7 @@ import {
   SidebarMenuButton,
   SidebarFooter,
 } from "@/components/ui/sidebar";
-import { BookOpen, LayoutDashboard, BarChart3, LogOut, BookCopy } from "lucide-react";
+import { BookOpen, LayoutDashboard, BarChart3, LogOut, BookCopy, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "../ui/button";
@@ -16,7 +16,8 @@ import { Button } from "../ui/button";
 const menuItems = [
   { href: "/student/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/student/courses", label: "Courses", icon: BookCopy },
-  { href: "/student/progress", label: "Performance", icon: BarChart3 },
+  { href: "/student/progress", label: "Progress", icon: BarChart3 },
+  { href: "/student/performance", label: "Performance", icon: TrendingUp },
 ];
 
 export function StudentSidebar() {
