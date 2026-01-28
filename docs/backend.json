@@ -1,26 +1,5 @@
 {
   "entities": {
-    "Admin": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Admin",
-      "type": "object",
-      "description": "Represents an administrator user in the TutorMate application.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Admin entity."
-        },
-        "email": {
-          "type": "string",
-          "description": "Email address of the administrator.",
-          "format": "email"
-        }
-      },
-      "required": [
-        "id",
-        "email"
-      ]
-    },
     "Student": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Student",
@@ -305,22 +284,6 @@
   },
   "firestore": {
     "structure": [
-      {
-        "path": "/roles_admin/{userId}",
-        "definition": {
-          "entityName": "Admin",
-          "schema": {
-            "$ref": "#/backend/entities/Admin"
-          },
-          "description": "Collection to store admin user IDs. Existence of a document signifies admin role.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The Firebase UID of the admin user."
-            }
-          ]
-        }
-      },
       {
         "path": "/users/{userId}",
         "definition": {

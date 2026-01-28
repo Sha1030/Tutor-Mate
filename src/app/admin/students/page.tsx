@@ -1,11 +1,9 @@
 'use client'
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { collection } from "firebase/firestore";
 import { useEffect, useState } from "react";
 
 const StudentRow = ({ student }: { student: any }) => {
@@ -42,12 +40,6 @@ const StudentRow = ({ student }: { student: any }) => {
 };
 
 export default function StudentProgressPage() {
-  const firestore = useFirestore();
-  const studentsCollection = useMemoFirebase(
-    () => (firestore ? collection(firestore, "users") : null),
-    [firestore]
-  );
-  const { data: students, isLoading } = useCollection(studentsCollection);
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -66,7 +58,6 @@ export default function StudentProgressPage() {
           <CardDescription>A list of all students in the platform.</CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? <p>Loading students...</p> : (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -76,12 +67,13 @@ export default function StudentProgressPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {students?.map((student) => (
-                  <StudentRow key={student.id} student={student} />
-                ))}
+                <TableRow>
+                    <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
+                        Student management is disabled with simplified admin login.
+                    </TableCell>
+                </TableRow>
               </TableBody>
             </Table>
-          )}
         </CardContent>
       </Card>
     </div>

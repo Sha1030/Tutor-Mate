@@ -24,8 +24,8 @@ import {
 } from "@/components/ui/card";
 import Link from "next/link";
 import { BookOpen, Loader2 } from "lucide-react";
-import { useAuth, useUser, useFirestore } from "@/firebase";
-import { useState, useEffect } from "react";
+import { useAuth, useFirestore } from "@/firebase";
+import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { FirebaseError } from "firebase/app";
 import { cn } from "@/lib/utils";
@@ -57,7 +57,6 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isSignUp, setIsSignUp] = useState(false);
-  const { user, isUserLoading } = useUser();
   const [isAuthLoading, setIsAuthLoading] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -68,19 +67,27 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
     },
   });
 
-  useEffect(() => {
-    // Redirect if user is already logged in, but not while a login is actively being processed.
-    if (!isUserLoading && user && !isAuthLoading) {
-      const targetPath =
-        userType === 'admin' ? '/admin/dashboard' : '/student/dashboard';
-      router.replace(targetPath);
-    }
-  }, [isUserLoading, user, isAuthLoading, router, userType]);
-
-
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!auth || !firestore) return;
     setIsAuthLoading(true);
+
+    if (userType === 'admin') {
+      if (values.email === 'admin@gmail.com' && values.password === 'admin123') {
+        router.push('/admin/dashboard');
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Sign In Failed",
+          description: "Invalid email or password. Please check your credentials and try again.",
+        });
+        setIsAuthLoading(false);
+      }
+      return;
+    }
+    
+    if (!auth || !firestore) {
+      setIsAuthLoading(false);
+      return;
+    }
 
     try {
       let userCredential: UserCredential;
@@ -91,40 +98,28 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
           values.password
         );
         const user = userCredential.user;
-        if (userType === "student") {
-          const userDocRef = doc(firestore, "users", user.uid);
-          const academicRecordId = `record_for_${user.uid}`;
-          await setDoc(userDocRef, {
-            id: user.uid,
-            email: user.email,
-            name: values.email.split('@')[0],
-            academicRecordId: academicRecordId,
-          });
-           // Create a default academic record for the new student
-          const academicRecordRef = doc(firestore, "users", user.uid, "academicRecords", academicRecordId);
-          await setDoc(academicRecordRef, {
-            id: academicRecordId,
-            studentId: user.uid,
-            grades: JSON.stringify({ "Status": "New student, no academic data yet." }),
-          });
-
-        } else if (userType === "admin") {
-          const adminDocRef = doc(firestore, "roles_admin", user.uid);
-          await setDoc(adminDocRef, { id: user.uid, email: user.email });
-        }
+        const userDocRef = doc(firestore, "users", user.uid);
+        const academicRecordId = `record_for_${user.uid}`;
+        await setDoc(userDocRef, {
+          id: user.uid,
+          email: user.email,
+          name: values.email.split('@')[0],
+          academicRecordId: academicRecordId,
+        });
+        const academicRecordRef = doc(firestore, "users", user.uid, "academicRecords", academicRecordId);
+        await setDoc(academicRecordRef, {
+          id: academicRecordId,
+          studentId: user.uid,
+          grades: JSON.stringify({ "Status": "New student, no academic data yet." }),
+        });
       } else {
-        // Sign In
         userCredential = await signInWithEmailAndPassword(
           auth,
           values.email,
           values.password
         );
       }
-
-      // Redirect on success
-      const targetPath =
-        userType === "admin" ? "/admin/dashboard" : "/student/dashboard";
-      router.push(targetPath);
+      router.push('/student/dashboard');
     } catch (error: any) {
       let description = "An unexpected error occurred. Please try again.";
       if (error instanceof FirebaseError) {
@@ -147,13 +142,11 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
         title: isSignUp ? "Sign Up Failed" : "Sign In Failed",
         description: description,
       });
-      // If there's an error, we're no longer in a loading state.
       setIsAuthLoading(false);
     }
-    // Don't set isAuthLoading to false in a finally block if a successful redirect is happening
   }
 
-  const isLoading = isUserLoading || isAuthLoading;
+  const isLoading = isAuthLoading;
 
   return (
     <Card className="w-full max-w-sm">
@@ -175,7 +168,7 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
                   <FormLabel>Email</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="name@example.com"
+                      placeholder={userType === 'admin' ? "admin@gmail.com" : "name@example.com"}
                       {...field}
                       disabled={isLoading}
                     />
@@ -191,15 +184,17 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
                 <FormItem>
                   <div className="flex items-center justify-between">
                     <FormLabel>Password</FormLabel>
-                    <Link
-                      href="#"
-                      className={cn(
-                        "text-sm font-medium text-primary hover:underline",
-                        isLoading && "pointer-events-none opacity-50"
-                      )}
-                    >
-                      Forgot password?
-                    </Link>
+                    {userType === 'student' && (
+                        <Link
+                        href="#"
+                        className={cn(
+                            "text-sm font-medium text-primary hover:underline",
+                            isLoading && "pointer-events-none opacity-50"
+                        )}
+                        >
+                        Forgot password?
+                        </Link>
+                    )}
                   </div>
                   <FormControl>
                     <Input
@@ -224,18 +219,20 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
                 "Sign In"
               )}
             </Button>
-            <p className="text-sm text-muted-foreground text-center">
-              {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-              <Button
-                variant="link"
-                type="button"
-                onClick={() => setIsSignUp(!isSignUp)}
-                className="text-primary font-medium hover:underline p-0 h-auto"
-                disabled={isLoading}
-              >
-                {isSignUp ? "Sign In" : "Sign up"}
-              </Button>
-            </p>
+            {userType === 'student' && (
+                <p className="text-sm text-muted-foreground text-center">
+                {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
+                <Button
+                    variant="link"
+                    type="button"
+                    onClick={() => setIsSignUp(!isSignUp)}
+                    className="text-primary font-medium hover:underline p-0 h-auto"
+                    disabled={isLoading}
+                >
+                    {isSignUp ? "Sign In" : "Sign up"}
+                </Button>
+                </p>
+            )}
           </CardFooter>
         </form>
       </Form>

@@ -14,9 +14,7 @@ import {
   ChartLegend,
   ChartLegendContent,
 } from "@/components/ui/chart"
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { BookOpen, Goal, Users } from "lucide-react"
-import { collection } from "firebase/firestore";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer } from "recharts"
 
 const chartData = [
@@ -36,13 +34,6 @@ const chartConfig = {
 }
 
 export default function AdminDashboardPage() {
-  const firestore = useFirestore();
-  const studentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, "users") : null), [firestore]);
-  const contentCollection = useMemoFirebase(() => (firestore ? collection(firestore, "content") : null), [firestore]);
-
-  const { data: students, isLoading: studentsLoading } = useCollection(studentsCollection);
-  const { data: content, isLoading: contentLoading } = useCollection(contentCollection);
-
   return (
     <div className="container mx-auto p-4 md:p-8">
       <header className="mb-8">
@@ -61,7 +52,7 @@ export default function AdminDashboardPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {studentsLoading ? <div className="text-2xl font-bold">...</div> : <div className="text-2xl font-bold">{students?.length || 0}</div>}
+            <div className="text-2xl font-bold">0</div>
             <p className="text-xs text-muted-foreground">Current number of students</p>
           </CardContent>
         </Card>
@@ -71,7 +62,7 @@ export default function AdminDashboardPage() {
             <BookOpen className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {contentLoading ? <div className="text-2xl font-bold">...</div> : <div className="text-2xl font-bold">{content?.length || 0}</div>}
+            <div className="text-2xl font-bold">0</div>
             <p className="text-xs text-muted-foreground">Number of videos and quizzes</p>
           </CardContent>
         </Card>
