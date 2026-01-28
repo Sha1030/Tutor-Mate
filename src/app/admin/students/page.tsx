@@ -1,12 +1,45 @@
 'use client'
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { collection } from "firebase/firestore";
+import { useEffect, useState } from "react";
+
+const StudentRow = ({ student }: { student: any }) => {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    setProgress(Math.floor(Math.random() * 101));
+  }, []);
+
+  const avatar = PlaceHolderImages.find(p => p.id.includes('student-avatar'));
+
+  return (
+    <TableRow>
+      <TableCell>
+        <div className="flex items-center gap-3">
+          <Avatar>
+            <AvatarImage src={avatar?.imageUrl} alt={student['name']} data-ai-hint={avatar?.imageHint} />
+            <AvatarFallback>{student.email?.charAt(0).toUpperCase()}</AvatarFallback>
+          </Avatar>
+          <div className="font-medium">
+            <p>{student.name || 'N/A'}</p>
+          </div>
+        </div>
+      </TableCell>
+      <TableCell>{student.email}</TableCell>
+      <TableCell>
+        <div className="flex items-center gap-2">
+          <Progress value={progress} className="w-24"/>
+          <span className="text-sm text-muted-foreground">{progress}%</span>
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+};
 
 export default function StudentProgressPage() {
   const firestore = useFirestore();
@@ -15,11 +48,6 @@ export default function StudentProgressPage() {
     [firestore]
   );
   const { data: students, isLoading } = useCollection(studentsCollection);
-
-  // This is a placeholder for actual progress calculation
-  const getStudentProgress = (studentId: string) => {
-    return Math.floor(Math.random() * 101);
-  };
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -48,32 +76,9 @@ export default function StudentProgressPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {students?.map((student) => {
-                  const avatar = PlaceHolderImages.find(p => p.id.includes('student-avatar'));
-                  const progress = getStudentProgress(student.id);
-                  return (
-                    <TableRow key={student.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar>
-                            <AvatarImage src={avatar?.imageUrl} alt={student['name']} data-ai-hint={avatar?.imageHint} />
-                            <AvatarFallback>{student.email?.charAt(0).toUpperCase()}</AvatarFallback>
-                          </Avatar>
-                          <div className="font-medium">
-                            <p>{student.name || 'N/A'}</p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>{student.email}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Progress value={progress} className="w-24"/>
-                          <span className="text-sm text-muted-foreground">{progress}%</span>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
+                {students?.map((student) => (
+                  <StudentRow key={student.id} student={student} />
+                ))}
               </TableBody>
             </Table>
           )}
