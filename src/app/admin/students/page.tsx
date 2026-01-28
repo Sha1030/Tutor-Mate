@@ -3,13 +3,18 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 
 const StudentRow = ({ student }: { student: any }) => {
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
+    // Note: This is a placeholder for actual student progress.
+    // In a real application, this would be fetched from the database.
     setProgress(Math.floor(Math.random() * 101));
   }, []);
 
@@ -40,6 +45,14 @@ const StudentRow = ({ student }: { student: any }) => {
 };
 
 export default function StudentProgressPage() {
+  const firestore = useFirestore();
+  
+  const studentsCollection = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'users') : null),
+    [firestore]
+  );
+  
+  const { data: students, isLoading } = useCollection(studentsCollection);
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -67,11 +80,23 @@ export default function StudentProgressPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                        Student management is disabled with simplified admin login.
+                {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center py-8">
+                      <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                     </TableCell>
-                </TableRow>
+                  </TableRow>
+                ) : students && students.length > 0 ? (
+                  students.map((student) => (
+                    <StudentRow key={student.id} student={student} />
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
+                      No students found.
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
         </CardContent>
