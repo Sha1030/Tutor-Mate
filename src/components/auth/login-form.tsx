@@ -119,18 +119,6 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
           values.email,
           values.password
         );
-        const user = userCredential.user;
-        if (userType === "admin") {
-          const adminDocRef = doc(firestore, "roles_admin", user.uid);
-          // Await the write to fix the race condition
-          await setDoc(
-            adminDocRef,
-            { id: user.uid, email: user.email },
-            { merge: true }
-          );
-        } else if (userType === "student") {
-          // No update needed on student sign-in for now
-        }
       }
 
       // Redirect on success
