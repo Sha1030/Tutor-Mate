@@ -1,11 +1,9 @@
 'use client'
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
@@ -18,20 +16,10 @@ const StudentRow = ({ student }: { student: any }) => {
     setProgress(Math.floor(Math.random() * 101));
   }, []);
 
-  const avatar = PlaceHolderImages.find(p => p.id.includes('student-avatar'));
-
   return (
     <TableRow>
-      <TableCell>
-        <div className="flex items-center gap-3">
-          <Avatar>
-            <AvatarImage src={avatar?.imageUrl} alt={student['name']} data-ai-hint={avatar?.imageHint} />
-            <AvatarFallback>{student.email?.charAt(0).toUpperCase()}</AvatarFallback>
-          </Avatar>
-          <div className="font-medium">
-            <p>{student.name || 'N/A'}</p>
-          </div>
-        </div>
+      <TableCell className="font-medium">
+        {student.name || 'N/A'}
       </TableCell>
       <TableCell>{student.email}</TableCell>
       <TableCell>
@@ -74,7 +62,7 @@ export default function StudentProgressPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Student</TableHead>
+                  <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Progress</TableHead>
                 </TableRow>
