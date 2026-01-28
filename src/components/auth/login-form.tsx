@@ -68,14 +68,15 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
     },
   });
 
-  // Redirect if user is already logged in
   useEffect(() => {
+    // Redirect if user is already logged in, but not while a login is actively being processed.
     if (!isUserLoading && user && !isAuthLoading) {
       const targetPath =
-        userType === "admin" ? "/admin/dashboard" : "/student/dashboard";
-      router.push(targetPath);
+        userType === 'admin' ? '/admin/dashboard' : '/student/dashboard';
+      router.replace(targetPath);
     }
-  }, [user, isUserLoading, isAuthLoading, router, userType]);
+  }, [isUserLoading, user, isAuthLoading, router, userType]);
+
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!auth || !firestore) return;
@@ -158,9 +159,10 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
         title: isSignUp ? "Sign Up Failed" : "Sign In Failed",
         description: description,
       });
-    } finally {
-        setIsAuthLoading(false);
+      // If there's an error, we're no longer in a loading state.
+      setIsAuthLoading(false);
     }
+    // Don't set isAuthLoading to false in a finally block if a successful redirect is happening
   }
 
   const isLoading = isUserLoading || isAuthLoading;
