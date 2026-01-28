@@ -70,12 +70,12 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
 
   // Redirect if user is already logged in
   useEffect(() => {
-    if (!isUserLoading && user) {
+    if (!isUserLoading && user && !isAuthLoading) {
       const targetPath =
         userType === "admin" ? "/admin/dashboard" : "/student/dashboard";
       router.push(targetPath);
     }
-  }, [user, isUserLoading, router, userType]);
+  }, [user, isUserLoading, isAuthLoading, router, userType]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!auth || !firestore) return;
@@ -137,8 +137,6 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
         userType === "admin" ? "/admin/dashboard" : "/student/dashboard";
       router.push(targetPath);
     } catch (error: any) {
-      setIsAuthLoading(false); // Stop loading on error
-
       let description = "An unexpected error occurred. Please try again.";
       if (error instanceof FirebaseError) {
         if (
@@ -160,6 +158,8 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
         title: isSignUp ? "Sign Up Failed" : "Sign In Failed",
         description: description,
       });
+    } finally {
+        setIsAuthLoading(false);
     }
   }
 
