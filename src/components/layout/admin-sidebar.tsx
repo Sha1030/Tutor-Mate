@@ -8,13 +8,14 @@ import {
   SidebarMenuButton,
   SidebarFooter,
 } from "@/components/ui/sidebar";
-import { BookOpen, LayoutDashboard, Users, LogOut } from "lucide-react";
+import { BookOpen, LayoutDashboard, Users, LogOut, BookCopy } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const menuItems = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/students", label: "Students", icon: Users },
+  { href: "/admin/courses", label: "Courses", icon: BookCopy },
 ];
 
 export function AdminSidebar() {
