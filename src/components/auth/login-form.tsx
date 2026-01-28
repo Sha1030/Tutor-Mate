@@ -34,7 +34,7 @@ import {
   signInWithEmailAndPassword,
   UserCredential,
 } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -70,15 +70,51 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsAuthLoading(true);
 
-    if (userType === 'admin') {
-      if (values.email === 'admin@gmail.com' && values.password === 'admin123') {
-        router.push('/admin/dashboard');
-      } else {
+    if (userType === "admin") {
+      if (!auth || !firestore) {
+        setIsAuthLoading(false);
+        return;
+      }
+      // Hardcode admin credentials for simplicity, but use Firebase Auth
+      const adminEmail = "admin@gmail.com";
+      const adminPassword = "admin123";
+
+      if (values.email !== adminEmail || values.password !== adminPassword) {
         toast({
           variant: "destructive",
           title: "Sign In Failed",
-          description: "Invalid email or password. Please check your credentials and try again.",
+          description: "Invalid email or password for admin.",
         });
+        setIsAuthLoading(false);
+        return;
+      }
+
+      try {
+        await signInWithEmailAndPassword(auth, adminEmail, adminPassword);
+        router.push("/admin/dashboard");
+      } catch (error) {
+        if (error instanceof FirebaseError && error.code === 'auth/user-not-found') {
+          // Admin user doesn't exist, so create it
+          try {
+            const userCredential = await createUserWithEmailAndPassword(auth, adminEmail, adminPassword);
+            const adminRoleRef = doc(firestore, 'roles_admin', userCredential.user.uid);
+            await setDoc(adminRoleRef, { createdAt: serverTimestamp() });
+            router.push('/admin/dashboard');
+          } catch (signUpError) {
+             toast({
+                variant: "destructive",
+                title: "Admin Setup Failed",
+                description: "Could not create the default admin account.",
+             });
+          }
+        } else {
+          toast({
+            variant: "destructive",
+            title: "Admin Sign In Failed",
+            description: (error as Error).message || "An unknown error occurred.",
+          });
+        }
+      } finally {
         setIsAuthLoading(false);
       }
       return;
@@ -142,7 +178,8 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
         title: isSignUp ? "Sign Up Failed" : "Sign In Failed",
         description: description,
       });
-      setIsAuthLoading(false);
+    } finally {
+        setIsAuthLoading(false);
     }
   }
 
