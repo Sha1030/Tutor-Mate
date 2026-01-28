@@ -58,6 +58,7 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
   const { toast } = useToast();
   const [isSignUp, setIsSignUp] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
+  const [adminJustCreated, setAdminJustCreated] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -75,7 +76,6 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
         setIsAuthLoading(false);
         return;
       }
-      // Hardcode admin credentials for simplicity, but use Firebase Auth
       const adminEmail = "admin@gmail.com";
       const adminPassword = "admin123";
 
@@ -94,12 +94,17 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
         router.push("/admin/dashboard");
       } catch (error) {
         if (error instanceof FirebaseError && error.code === 'auth/user-not-found') {
-          // Admin user doesn't exist, so create it
           try {
             const userCredential = await createUserWithEmailAndPassword(auth, adminEmail, adminPassword);
             const adminRoleRef = doc(firestore, 'roles_admin', userCredential.user.uid);
             await setDoc(adminRoleRef, { createdAt: serverTimestamp() });
-            router.push('/admin/dashboard');
+            
+            setAdminJustCreated(true);
+            toast({
+              title: "Admin Account Created",
+              description: "The admin user has been successfully set up."
+            });
+
           } catch (signUpError) {
              toast({
                 variant: "destructive",
@@ -194,85 +199,100 @@ export function LoginForm({ userType, title, description }: LoginFormProps) {
         <CardTitle className="text-2xl font-headline">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <CardContent className="space-y-4">
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={userType === 'admin' ? "admin@gmail.com" : "name@example.com"}
-                      {...field}
-                      disabled={isLoading}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="flex items-center justify-between">
-                    <FormLabel>Password</FormLabel>
-                    {userType === 'student' && (
-                        <Link
-                        href="#"
-                        className={cn(
-                            "text-sm font-medium text-primary hover:underline",
-                            isLoading && "pointer-events-none opacity-50"
-                        )}
-                        >
-                        Forgot password?
-                        </Link>
-                    )}
-                  </div>
-                  <FormControl>
-                    <Input
-                      type="password"
-                      placeholder="••••••••"
-                      {...field}
-                      disabled={isLoading}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+      {adminJustCreated && userType === 'admin' ? (
+        <>
+          <CardContent>
+            <p className="text-sm text-center text-muted-foreground">
+              The admin account has been created. You can now access the dashboard.
+            </p>
           </CardContent>
-          <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : isSignUp ? (
-                "Sign Up"
-              ) : (
-                "Sign In"
-              )}
+          <CardFooter>
+            <Button className="w-full" asChild>
+              <Link href="/admin/dashboard">Proceed to Dashboard</Link>
             </Button>
-            {userType === 'student' && (
-                <p className="text-sm text-muted-foreground text-center">
-                {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-                <Button
-                    variant="link"
-                    type="button"
-                    onClick={() => setIsSignUp(!isSignUp)}
-                    className="text-primary font-medium hover:underline p-0 h-auto"
-                    disabled={isLoading}
-                >
-                    {isSignUp ? "Sign In" : "Sign up"}
-                </Button>
-                </p>
-            )}
           </CardFooter>
-        </form>
-      </Form>
+        </>
+      ) : (
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+            <CardContent className="space-y-4">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder={userType === 'admin' ? "admin@gmail.com" : "name@example.com"}
+                        {...field}
+                        disabled={isLoading}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>Password</FormLabel>
+                      {userType === 'student' && (
+                          <Link
+                          href="#"
+                          className={cn(
+                              "text-sm font-medium text-primary hover:underline",
+                              isLoading && "pointer-events-none opacity-50"
+                          )}
+                          >
+                          Forgot password?
+                          </Link>
+                      )}
+                    </div>
+                    <FormControl>
+                      <Input
+                        type="password"
+                        placeholder="••••••••"
+                        {...field}
+                        disabled={isLoading}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+            <CardFooter className="flex flex-col gap-4">
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : isSignUp ? (
+                  "Sign Up"
+                ) : (
+                  "Sign In"
+                )}
+              </Button>
+              {userType === 'student' && (
+                  <p className="text-sm text-muted-foreground text-center">
+                  {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
+                  <Button
+                      variant="link"
+                      type="button"
+                      onClick={() => setIsSignUp(!isSignUp)}
+                      className="text-primary font-medium hover:underline p-0 h-auto"
+                      disabled={isLoading}
+                  >
+                      {isSignUp ? "Sign In" : "Sign up"}
+                  </Button>
+                  </p>
+              )}
+            </CardFooter>
+          </form>
+        </Form>
+      )}
     </Card>
   );
 }
